@@ -4,7 +4,7 @@ A web dashboard built with Python and Streamlit that predicts the 95% price rang
 
 ---
 
-## 🚀 Features
+## Features
 
 - Live data fetching from Binance API
 - 95% prediction interval generation
@@ -14,7 +14,7 @@ A web dashboard built with Python and Streamlit that predicts the 95% price rang
 
 ---
 
-## 🧠 Model Explanation
+## Model Explanation
 
 The model uses **Geometric Brownian Motion (GBM)** to simulate 10,000 possible price paths for the next hour.
 
@@ -22,7 +22,7 @@ To better capture extreme movements in crypto markets, it uses a **Student-t dis
 
 ---
 
-## ⚙️ How to Run
+## How to Run
 
 1. Clone the repository and navigate to the project folder
 2. Install dependencies:
@@ -39,7 +39,7 @@ streamlit run app.py
 
 ---
 
-## 📁 Folder Structure
+## Folder Structure
 
 ```
 btc-range-forecast/
@@ -57,7 +57,7 @@ btc-range-forecast/
 
 ---
 
-## 📝 Notes
+## Notes
 
 - UI is optimized for dark mode to maintain visual clarity and contrast
 - This is a learning project built to practice data science, modeling, and dashboard development
@@ -65,12 +65,6 @@ btc-range-forecast/
 
 ---
 
-## 📌 About
-
-Probabilistic Bitcoin price forecasting using GBM simulations — predicts a 95% range for the next hour with live data and backtesting.
-
----
-
-## 🌐 Live App
+## Live App
 
 [https://btc-range-forecast.streamlit.app/](https://btc-range-forecast.streamlit.app/)
