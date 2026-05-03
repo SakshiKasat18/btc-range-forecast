@@ -69,22 +69,25 @@ header[data-testid="stHeader"] { background: transparent; }
     background: linear-gradient(145deg, #141422 0%, #0d0d18 100%);
     border: 1px solid rgba(255,255,255,0.06);
     border-radius: 14px;
-    padding: 20px 24px;
+    padding: 24px 28px;
     margin-bottom: 16px;
     box-shadow: 0 2px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
     transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.metric-card {
+    height: 110px !important;
 }
 .card:hover {
     border-color: rgba(255,255,255,0.12);
     box-shadow: 0 4px 28px rgba(0,0,0,0.6), 0 0 0 1px rgba(99,102,241,0.12);
 }
 .card-label {
-    font-size: 0.66rem;
+    font-size: 0.70rem;
     letter-spacing: 2.5px;
     text-transform: uppercase;
-    color: #484860;
+    color: #606080;
     margin-bottom: 8px;
-    font-weight: 500;
+    font-weight: 600;
 }
 .card-value {
     font-size: 1.7rem;
@@ -144,10 +147,10 @@ header[data-testid="stHeader"] { background: transparent; }
     margin: 14px 0;
 }
 .insight-title {
-    font-size: 0.64rem;
+    font-size: 0.70rem;
     letter-spacing: 2.5px;
     text-transform: uppercase;
-    color: #484860;
+    color: #606080;
     margin-bottom: 10px;
     font-weight: 600;
 }
@@ -192,6 +195,15 @@ header[data-testid="stHeader"] { background: transparent; }
 }
 .detail-label { color: #484860; }
 .detail-val   { color: #888899; font-variant-numeric: tabular-nums; }
+
+/* fix chart spacing */
+.stPlotlyChart {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+[data-testid="stVerticalBlock"] > div {
+    padding-bottom: 0 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -222,6 +234,7 @@ def load_backtest_metrics():
         "coverage"   : sum(r["covered"] for r in records) / len(records),
         "avg_width"  : sum(r["width"]   for r in records) / len(records),
         "avg_winkler": sum(r["winkler"] for r in records) / len(records),
+        "recent"     : records[-10:]
     }
 
 
@@ -283,14 +296,15 @@ with h2:
         unsafe_allow_html=True,
     )
 
-st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
 
 # top metrics
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3 = st.columns(3)
 
 with c1:
     st.markdown(f"""
-    <div class='card'>
+    <div class='card metric-card'>
         <div class='card-label'>BTC Price</div>
         <div class='card-value' style='color:#f7931a;'>${current_price:,.2f}</div>
         <div class='card-sub'>BTCUSDT · Binance</div>
@@ -299,25 +313,16 @@ with c1:
 
 with c2:
     st.markdown(f"""
-    <div class='card'>
-        <div class='card-label'>Predicted Range</div>
-        <div class='card-value' style='font-size:1.3rem;'>${lower:,.0f} → ${upper:,.0f}</div>
-        <div class='card-sub'>95% interval · next hour</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with c3:
-    st.markdown(f"""
-    <div class='card'>
+    <div class='card metric-card'>
         <div class='card-label'>Range Width</div>
         <div class='card-value'>${width:,.0f}</div>
         <div class='card-sub'>{width_pct:.2f}% of current price</div>
     </div>
     """, unsafe_allow_html=True)
 
-with c4:
+with c3:
     st.markdown(f"""
-    <div class='card'>
+    <div class='card metric-card'>
         <div class='card-label'>Volatility Regime</div>
         <div class='card-value' style='font-size:1.1rem; margin-top:4px;'>
             <span class='badge badge-{conf_color}'>{conf_text}</span>
@@ -341,13 +346,25 @@ with left:
 
     if sigma < 0.004:
         regime, outlook = "low volatility", "limited movement"
-        lines = ["Volatility compression detected", "→ Range likely to remain tight", "→ Calm market regime"]
+        lines = [
+            "<span style='color:#4ade80; font-weight:600;'>Volatility compressing</span>", 
+            "→ Range <span style='color:#e8e8f0;'>tightening</span> expected", 
+            "→ Mean-reversion <span style='color:#6366f1;'>regime</span>"
+        ]
     elif sigma < 0.008:
         regime, outlook = "moderate volatility", "moderate movement"
-        lines = ["Volatility within normal range", "→ Moderate range width expected", "→ Standard volatility regime"]
+        lines = [
+            "<span style='color:#fbbf24; font-weight:600;'>Baseline volatility</span>", 
+            "→ Moderate <span style='color:#e8e8f0;'>width</span> expected", 
+            "→ Standard trading <span style='color:#6366f1;'>regime</span>"
+        ]
     else:
         regime, outlook = "elevated volatility", "larger price swings"
-        lines = ["Volatility spike detected", "→ Range expansion likely", "→ High volatility regime"]
+        lines = [
+            "<span style='color:#f87171; font-weight:600;'>Volatility expanding</span>", 
+            "→ Range <span style='color:#e8e8f0;'>breakout</span> likely", 
+            "→ Directional <span style='color:#6366f1;'>regime</span>"
+        ]
 
     lines_html = "".join(
         f"<div class='{'insight-secondary' if l.startswith('→') else 'insight-line'}'>"
@@ -389,13 +406,20 @@ with left:
 
     if bt:
         st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+        interpretation = "Model maintains stable coverage with controlled underestimation of extreme moves." if bt['coverage'] < 0.95 else "Model maintains robust coverage, effectively capturing extreme tail events."
+        
         st.markdown(f"""
-        <div class='insight-block'>
-            <div class='insight-title'>30-Day Backtest Performance</div>
-            <div class='detail-row'><span class='detail-label'>Coverage</span><span class='detail-val'>{bt['coverage']:.1%} <span style='color:#555;'>(target 95%)</span></span></div>
-            <div class='detail-row'><span class='detail-label'>Avg Width</span><span class='detail-val'>${bt['avg_width']:,.0f}</span></div>
-            <div class='detail-row'><span class='detail-label'>Winkler Score</span><span class='detail-val'>${bt['avg_winkler']:,.0f}</span></div>
-            <div class='detail-row' style='border:none;'><span class='detail-label'>Predictions</span><span class='detail-val'>{bt['n']:,}</span></div>
+        <div class='card' style='padding:24px 28px; min-height:auto; flex:1; display:flex; flex-direction:column; justify-content:space-between; margin-bottom:0;'>
+            <div>
+                <div class='card-label'>30-Day Backtest Performance</div>
+                <div class='detail-row' style='margin-top:12px;'><span class='detail-label'>Coverage</span><span class='detail-val'>{bt['coverage']:.1%} <span style='color:#555;'>(target 95%)</span></span></div>
+                <div class='detail-row'><span class='detail-label'>Avg Width</span><span class='detail-val'>${bt['avg_width']:,.0f}</span></div>
+                <div class='detail-row'><span class='detail-label'>Winkler Score</span><span class='detail-val'>${bt['avg_winkler']:,.0f}</span></div>
+                <div class='detail-row' style='border:none;'><span class='detail-label'>Predictions</span><span class='detail-val'>{bt['n']:,}</span></div>
+            </div>
+            <div style='font-size:0.70rem; color:#505068; margin-top:24px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.04); font-style:italic;'>
+                {interpretation}
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -425,7 +449,7 @@ with right:
         showlegend=False,
     ))
 
-    for opacity in [0.05, 0.08, 0.11, 0.15]:
+    for opacity in [0.10, 0.15, 0.22, 0.32]:
         fig.add_trace(go.Scatter(
             x=[last_ts, next_ts, next_ts, last_ts],
             y=[lower, lower, upper, upper],
@@ -452,16 +476,20 @@ with right:
 
     fig.add_annotation(
         x=next_ts, y=upper,
-        text=f"  ${upper:,.0f}",
+        text=f"  <b>${upper:,.0f}</b>",
         showarrow=False,
-        font=dict(size=10, color="#6366f1"),
+        font=dict(size=12, color="#a5b4fc"),
+        bgcolor="rgba(0,0,0,0.65)",
+        borderpad=4,
         xanchor="left", yanchor="middle",
     )
     fig.add_annotation(
         x=next_ts, y=lower,
-        text=f"  ${lower:,.0f}",
+        text=f"  <b>${lower:,.0f}</b>",
         showarrow=False,
-        font=dict(size=10, color="#6366f1"),
+        font=dict(size=12, color="#a5b4fc"),
+        bgcolor="rgba(0,0,0,0.65)",
+        borderpad=4,
         xanchor="left", yanchor="middle",
     )
     fig.add_annotation(
@@ -488,23 +516,47 @@ with right:
             tickformat="$,.0f",
         ),
         margin=dict(l=0, r=68, t=4, b=4),
-        height=520,
+        height=600,
     )
 
     st.plotly_chart(
         fig,
-        width="stretch",
+        use_container_width=True,
         config=dict(displayModeBar=False),
     )
 
+if bt and "recent" in bt:
+    st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+    table_html = "<style>.pred-row:hover { background: rgba(255,255,255,0.025); } .custom-scrollbar::-webkit-scrollbar { width: 3px; } .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 4px; } .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }</style>"
+    table_html += "<div class='card' style='min-height:auto; padding:24px 28px;'>"
+    table_html += "<div class='card-label'>Recent Predictions</div>"
+    table_html += "<div class='custom-scrollbar' style='overflow-x: auto;'>"
+    table_html += "<table style='width:100%; font-size:0.75rem; color:#c0c0d8; border-collapse:collapse; margin-top:8px;'>"
+    table_html += "<tr style='border-bottom:1px solid rgba(255,255,255,0.03); color:#484860; text-align:left; background:transparent;'><th style='padding:12px 16px 12px 0; font-weight:500; text-align:left;'>Target Time (UTC)</th><th style='padding:12px 16px; font-weight:500; text-align:right;'>Pred Low</th><th style='padding:12px 16px; font-weight:500; text-align:right;'>Pred High</th><th style='padding:12px 16px; font-weight:500; text-align:right;'>Actual Close</th><th style='padding:12px 0 12px 16px; font-weight:500; text-align:center; width:80px;'>Status</th></tr>"
+    
+    for r in reversed(bt["recent"]):
+        if r.get("actual") is None or np.isnan(r.get("actual", np.nan)):
+            status, status_color, actual_str = "Pending", "#94a3b8", "-"
+        else:
+            status = "Hit" if r["covered"] else "Miss"
+            status_color = "#6ee7b7" if r["covered"] else "#fca5a5"
+            actual_str = f"${r['actual']:,.0f}"
+            
+        ts = r["timestamp"].replace("T", " ")[:16]
+        
+        table_html += f"<tr class='pred-row' style='border-bottom:1px solid rgba(255,255,255,0.015); transition:background 0.15s ease;'><td style='padding:12px 16px 12px 0; text-align:left;'><span style='color:#8b8b9d;'>{ts}</span></td><td style='padding:12px 16px; font-variant-numeric:tabular-nums; text-align:right;'>${r['lower']:,.0f}</td><td style='padding:12px 16px; font-variant-numeric:tabular-nums; text-align:right;'>${r['upper']:,.0f}</td><td style='padding:12px 16px; font-variant-numeric:tabular-nums; text-align:right;'>{actual_str}</td><td style='padding:12px 0 12px 16px; color:{status_color}; text-align:center;'>{status}</td></tr>"
+        
+    table_html += "</table></div></div>"
+    st.markdown(table_html, unsafe_allow_html=True)
+
 # bottom details
-st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
 
 bd1, bd2 = st.columns(2)
 
 with bd1:
     st.markdown(f"""
-    <div class='card' style='padding:14px 20px;'>
+    <div class='card' style='padding:18px 24px;'>
         <div class='card-label' style='font-size:0.6rem;'>Model Inputs</div>
         <div class='detail-row'><span class='detail-label'>&#963; (sigma)</span><span class='detail-val'>{sigma:.6f}</span></div>
         <div class='detail-row'><span class='detail-label'>&#956; (mu)</span><span class='detail-val'>{mu:.6f}</span></div>
@@ -515,7 +567,7 @@ with bd1:
 
 with bd2:
     st.markdown(f"""
-    <div class='card' style='padding:14px 20px;'>
+    <div class='card' style='padding:18px 24px;'>
         <div class='card-label' style='font-size:0.6rem;'>Interval</div>
         <div class='detail-row'><span class='detail-label'>Lower bound (2.5th pct)</span><span class='detail-val'>${lower:,.2f}</span></div>
         <div class='detail-row'><span class='detail-label'>Upper bound (97.5th pct)</span><span class='detail-val'>${upper:,.2f}</span></div>
